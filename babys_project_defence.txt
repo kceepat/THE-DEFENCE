@@ -1,0 +1,384 @@
+Good [morning/afternoon], [Lecturer’s Name]. Thank you for letting me present my e-commerce platform project. I’ll explain what it does, how I built it, the challenges I faced, and then show a quick demo to prove it works. My goal was to create a simple backend for an online store that’s easy for a beginner like me to understand, with clear code and comments.1. Project PurposeThis project is an e-commerce platform backend built with JavaScript, Node.js, Express, and SQLite. It allows users to:Register and log in securely.
+Browse products by category.
+Add items to a cart and place orders.
+Admins can manage products and order statuses.
+
+It meets all the requirements in a straightforward way, using simple tools to make it easy to learn and explain.2. Features and How I Built ThemHere’s how I implemented each feature, with comments in the code to keep it clear.User Registration and Login:What it does: Users can sign up with a username and password, then log in. Passwords are hashed for security.
+How I did it: In app.js, the /register route hashes the password using bcryptjs and saves it to the users table in database.db. The /login route checks the username and verifies the password. Sessions keep users logged in.
+Code Example:javascript
+
+// Register a new user
+app.post('/register', async (req, res) => {
+    const { username, password } = req.body;
+    const hashedPassword = await bcrypt.hash(password, 10); // Hash password
+    db.run(`INSERT INTO users (username, password, is_admin) VALUES (?, ?, 0)`,
+        [username, hashedPassword], (err) => {
+            if (err) {
+                req.session.messages = ['Username already exists!'];
+                return res.redirect('/register');
+            }
+            req.session.messages = ['Registration successful! Please log in.'];
+            res.redirect('/login');
+        });
+});
+
+The login.ejs and register.ejs files have simple forms for user input.
+
+Product Catalog with Categories:What it does: Users see a list of products (e.g., Laptop, T-Shirt) grouped by categories (e.g., Electronics, Clothing).
+How I did it: The products table stores product details. The /products route fetches products and categories from SQLite and displays them in products.ejs.
+Code Example:javascript
+
+// Show product catalog
+app.get('/products', (req, res) => {
+    if (!req.session.user_id) {
+        req.session.messages = ['Please log in first!'];
+        return res.redirect('/login');
+    }
+    db.all(`SELECT * FROM products`, (err, products) => {
+        db.all(`SELECT DISTINCT category FROM products`, (err, categories) => {
+            res.render('products', {
+                products,
+                categories: categories.map(c => c.category),
+                username: req.session.username,
+                is_admin: req.session.is_admin
+            });
+        });
+    });
+});
+
+Shopping Cart:What it does: Users can add products to their cart, view it, and checkout to place an order.
+How I did it: The cart table tracks user ID, product ID, and quantity. The /add_to_cart route adds items, /cart shows the cart, and /checkout moves items to the orders table.
+Code Example:javascript
+
+// Add to cart
+app.post('/add_to_cart/:product_id', (req, res) => {
+    const product_id = req.params.product_id;
+    const quantity = parseInt(req.body.quantity);
+    db.get(`SELECT * FROM cart WHERE user_id = ? AND product_id = ?`,
+        [req.session.user_id, product_id], (err, item) => {
+            if (item) {
+                db.run(`UPDATE cart SET quantity = quantity + ? WHERE user_id = ? AND product_id = ?`,
+                    [quantity, req.session.user_id, product_id]);
+            } else {
+                db.run(`INSERT INTO cart (user_id, product_id, quantity) VALUES (?, ?, ?)`,
+                    [req.session.user_id, product_id, quantity]);
+            }
+            req.session.messages = ['Product added to cart!'];
+            res.redirect('/products');
+        });
+});
+
+Admin Actions:What it does: Admins (e.g., admin/admin123) can add products and update order statuses (Pending, Shipped, Delivered).
+How I did it: The /admin route checks is_admin in the users table, then allows product and order management via admin.ejs.
+Code Example:javascript
+
+// Admin add product
+app.post('/admin', (req, res) => {
+    if (!req.session.is_admin) {
+        req.session.messages = ['You are not authorized!'];
+        return res.redirect('/products');
+    }
+    if (req.body.add_product) {
+        const { name, category, price } = req.body;
+        db.run(`INSERT INTO products (name, category, price) VALUES (?, ?, ?)`,
+            [name, category, parseFloat(price)], () => {
+                req.session.messages = ['Product added!'];
+                res.redirect('/admin');
+            });
+    }
+});
+
+3. Technologies UsedJavaScript/Node.js/Express: Handles backend logic and routing.
+SQLite: Stores data in database.db (users, products, cart, orders).
+EJS: Renders dynamic HTML pages.
+bcryptjs: Secures passwords.
+express-session: Manages user login sessions.
+CSS: Basic styling in style.css.
+
+I chose SQLite because it’s lightweight and doesn’t need a server, perfect for a beginner project. Comments in the code explain each step clearly.4. Challenges and SolutionsLogin Issues: I initially used the wrong password (admin instead of admin123). I added debug logs to app.js to check the username and password:javascript
+
+console.log('Login attempt:', { username, password });
+console.log('Password match:', passwordMatch);
+
+This showed I was entering admin instead of admin123. Using the correct password fixed it.
+Database Setup: I had trouble with database.db not populating. I ran init_db.js to create the admin user and products, and used check_users.js to verify:bash
+
+node check_users.js
+
+Output: Users in database: [{ id: 1, username: 'admin', password: '...', is_admin: 1 }].
+Learning Curve: Understanding bcryptjs and sessions was new, but I read the documentation and tested with test_password.js to confirm the password hash worked.
+
+5. Demo PlanLet me show you how it works:Setup: I’ll run node app.js to start the server.
+Login: Log in as admin/admin123 to access the admin panel.
+Browse Products: Show the product catalog with categories (Electronics, Clothing).
+Cart: Add a product (e.g., Laptop) to the cart, view it, and checkout.
+Admin Actions: Add a new product and update an order status to “Shipped.”
+Register: Create a new user and log in to show regular user features.
+
+[Run node app.js and demonstrate on http://localhost:3000. Show login, products, cart, checkout, and admin panel.]6. What I LearnedHow to build a backend with Node.js and Express.
+Using SQLite for data storage and writing SQL queries.
+Securing passwords with bcryptjs.
+Managing user sessions.
+Debugging with console logs to fix issues like incorrect passwords.
+
+7. Potential ImprovementsAdd product deletion or editing for admins.
+Improve the frontend with better CSS or a framework like Bootstrap.
+Add input validation to prevent errors.
+Include a payment system for real purchases.
+
+8. Questions?I’m happy to explain any part of the code or demo specific features. The project is simple but covers all requirements, and I made sure to comment the code for clarity. Thank you!Tips for the StudentPractice the Demo: Before presenting, run node app.js and test all features (login, cart, admin actions) to ensure they work. Use admin/admin123 for admin access.
+Know the Code: Be ready to explain key parts, like the /login or /add_to_cart routes. Refer to comments in app.js if asked.
+Anticipate Questions:Why SQLite? It’s lightweight and easy for a beginner project.
+How does password hashing work? bcryptjs creates a secure hash; compare checks if the input matches.
+What if the database fails? I used init_db.js to set it up and debugged with check_users.js.
+
+Show Confidence: Speak clearly, admit if you’re unsure, and offer to look up answers.
+Bring Files: Have app.js, init_db.js, and EJS templates ready to show if asked.
+
+0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+
+
+
+
+Project Defense SpeechHello, [Lecturer's Name], I’m excited to present my JavaScript Blog Platform, which I built using Node.js, Express, and EJS for the frontend. This project is a backend-focused blogging platform where users can create, read, edit, and delete blog posts, comment on posts, and have different roles like regular users and admins. Let me walk you through how it meets all the required features in a simple way, and I’ll show how the code works.1. User Registration and Login
+The platform lets users sign up and log in securely. For registration, users go to the /register page, where they enter a username, password, and choose a role—either ‘user’ or ‘admin’. The server, in server.js, hashes the password using bcrypt for security and saves the user to an in-memory array in data.js. For example, the POST /register route checks if the username is unique, hashes the password, and redirects to the login page.
+For login, users enter their credentials at /login. The server verifies the password and creates a JWT token, which is stored in the browser’s localStorage using JavaScript in index.ejs. This token keeps the user logged in as they navigate. The authenticateToken middleware in server.js checks this token for protected pages, like creating posts. I tested this by registering a user named “admin” and logging in, seeing “Welcome, admin” on the homepage.2. CRUD Operations for Blog Posts
+The platform supports full CRUD—Create, Read, Update, Delete—for blog posts.  Create: After logging in, users click “Create Post” on the homepage (index.ejs), which takes them to /posts/new. This renders a form in create.ejs where they enter a title and content. The POST /posts route in server.js saves the post to data.js with the user’s ID and a timestamp. I tested this, and posts appear on the homepage after creation.  
+Read: The homepage (/) lists all posts in index.ejs, showing titles, a short preview, and the author’s username. Clicking a post title goes to /posts/:id, which shows the full post in post.ejs.  
+Update: Users who created a post or admins can click “Edit” on the homepage, which loads /posts/:id/edit. This reuses create.ejs with the post’s data pre-filled. The POST /posts/:id route updates the post. I confirmed this works by editing a post’s title and content.  
+Delete: The “Delete” button on the homepage or post page (POST /posts/:id/delete) removes the post and its comments. The code ensures only the post’s author or an admin can delete it.
+
+All these routes use the JWT token to verify the user, and localStorage ensures the token is sent with each request, like in the create-post-link in index.ejs.3. Comment System for Blog Posts
+Users can comment on posts. On a post’s page (post.ejs), there’s a form to add comments, handled by POST /posts/:id/comments in server.js. Comments are saved in data.js with the post ID, user ID, and timestamp. The post page displays all comments with the author’s username and date. Users can delete their own comments, and admins can delete any comment, using the /comments/:id/delete route. I tested this by adding and deleting comments, and it works smoothly.4. User Roles and Permissions
+The platform has two roles: regular users and admins. Regular users can create posts, comment, and edit or delete their own posts and comments. Admins can edit or delete any post or comment. This is enforced in server.js with checks like if (post.authorId !== req.user.id && req.user.role !== 'admin'), which redirects unauthorized users. For example, in the edit route, only the post’s author or an admin can proceed. I tested this with a regular user and confirmed only their own posts show “Edit” and “Delete” buttons in index.ejs.How It All Works Together
+The backend uses Express to handle routes, and EJS templates (index.ejs, create.ejs, post.ejs, etc.) create a simple frontend. The data.js file acts as an in-memory database, storing users, posts, and comments. The authenticateToken middleware ensures only logged-in users access protected routes, using JWT tokens stored in localStorage. For example, index.ejs uses JavaScript to add the token to links like “Create Post” and “Edit”:javascript
+
+document.querySelectorAll('.edit-link').forEach(link => {
+  link.href += `?token=${storedToken}`;
+});
+
+The public/styles.css file adds basic styling to make the site look clean.Challenges and Solutions
+I faced issues like the “Edit” link redirecting to the login page because the token wasn’t being sent. I fixed this by ensuring localStorage adds the token to all links and forms. Another issue was a missing create.ejs file, which I added to render the create/edit form. All features now work as required.Demo
+I can show you the platform live: register a user, log in, create a post, edit it, add a comment, and delete it. I’ll also show how admins can manage any post or comment. The terminal logs in server.js help debug, like User authenticated for /posts/new.Conclusion
+This project meets all requirements: registration, login, CRUD for posts, comments, and roles with permissions. It’s simple but functional, and I learned a lot about Node.js, Express, JWT, and EJS. I’m happy to answer any questions or show specific parts of the code!Tips for the DefensePractice the Flow:Rehearse the speech above (takes ~3–5 minutes).
+Practice demoing: start the server (node server.js), register a user, log in, create/edit/delete a post, and add/delete a comment.
+
+Show the Code:Open server.js and point to key routes (e.g., /register, /posts/new, /posts/:id/edit).
+Show index.ejs for the homepage and post.ejs for comments.
+Highlight the authenticateToken middleware and localStorage script.
+
+Explain Simply:Avoid jargon. Say “the token keeps the user logged in” instead of “JWT authentication.”
+Use analogies, e.g., “The token is like a key that unlocks protected pages.”
+
+Prepare for Questions:Why localStorage? “It’s a simple way to store the token in the browser for a learning project, though cookies would be more secure.”
+Why in-memory data? “I used data.js for simplicity, but a database like MongoDB could be added for persistence.”
+How are roles enforced? “The server checks the user’s ID and role in routes like /posts/:id/edit.”
+What challenges did you face? “I had issues with tokens not being sent, but I added debug logs and fixed the JavaScript in index.ejs.”
+
+Be Confident:If you don’t know an answer, say, “I’m not sure, but I can look into it and explain how I’d solve it.”
+Smile and show you enjoyed building the project.
+
+Comments for LearnersWhy This Works: The speech covers all features, links to your code (server.js, index.ejs), and explains them simply. It shows you understand the project without overwhelming the lecturer.
+Key Code Points:server.js: Routes like /posts/new, /posts/:id/edit, and authenticateToken are the core of the backend.
+index.ejs: The localStorage script ensures tokens are sent, fixing issues like the edit redirect.
+data.js: Acts as a simple database, making the project easy to understand.
+
+Demo Tip: Run node server.js before the defense and keep the browser open to http://localhost:3000 for a smooth demo.
+Common Questions:Security: “I used bcrypt for passwords and JWT for authentication, but I could improve it with cookies.”
+Scalability: “For a real app, I’d use MongoDB instead of data.js to save data permanently.”
+Frontend: “EJS is server-side, but I could add client-side JavaScript for more interactivity.”
+
+If the Lecturer Asks for a DemoStart the server: node server.js.
+Open http://localhost:3000.
+Show:Register a user (/register).
+Log in (/login).
+Create a post (/posts/new).
+Edit the post (/posts/:id/edit).
+Add a comment (/posts/:id).
+Delete the post or comment.
+
+Show terminal logs for actions (e.g., Post created by: admin).
+Point to index.ejs for the homepage and create.ejs for the form.
+
+If Issues Arise During DefenseServer Crashes: Restart with node server.js and check for typos in files.
+Redirect to Login: Check localStorage.getItem('token') in the browser console (F12 > Console) and ensure index.ejs scripts run.
+Show Logs: Use terminal logs (console.log in server.js) to explain what’s happening.
+
+00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+
+
+
+
+
+Project Defense: Task Management ApplicationIntroduction
+
+Good [morning/afternoon], [Lecturer’s Name]. I’m excited to present my Task Management Application, a web-based to-do list app built using JavaScript, Node.js, Express, EJS, and SQLite. The goal of this project was to create an application where users can register, log in, and manage their tasks by creating, viewing, updating, and deleting them. Users can also categorize tasks, set deadlines, and mark tasks as complete or incomplete, with all tasks being specific to each user. This project meets all the requirements outlined in the description, and I’ll demonstrate how it works, explain the key code, and answer any questions you have.Project Purpose and Features
+The purpose of this app is to help users organize their tasks in a simple and secure way, like a digital to-do list. The key features are:  User Registration and Login: Users can create an account with a username and password, and log in securely.  
+CRUD Operations: Users can create new tasks, read their task list, update task details, and delete tasks.  
+Task Categorization and Deadlines: Each task has a category (e.g., Work, Personal) and a deadline (a date).  
+User-Specific Task Management: Each user only sees their own tasks, ensuring privacy and security.
+
+The app uses Node.js and Express for the server, EJS for rendering dynamic web pages, SQLite for storing users and tasks, bcrypt for password security, and express-session for user authentication.Live Demonstration
+Let me show you how the app works. [Start the app with node app.js and open http://localhost:3000 in a browser.]  Registration:  Here’s the registration page (/register). I’ll create a user with username "student" and password "pass123". [Fill out the form and submit.] The app hashes the password and redirects to the tasks page.  
+Notice the header now shows "Tasks" and "Logout" because I’m logged in.
+
+Login:  I’ll log out (/logout) and log back in with the same credentials at /login. [Log in.] The app checks the password and redirects to the tasks page again.
+
+Create a Task:  On the tasks page, I’ll add a task: title "Study for Exam", category "School", deadline "2025-08-20". [Submit the form.] The task appears in the list.
+
+Read Tasks:  Here’s the task list showing my task with its title, category, deadline, and completion status (unchecked).
+
+Update a Task:  I’ll edit the task to change the title to "Study for Final Exam" and mark it as completed. [Edit fields and click "Update".] The page refreshes, and you can see the updated title and the "Completed" checkbox is checked.
+
+Delete a Task:  I’ll delete the task. [Click "Delete".] The task is removed from the list.
+
+User-Specific Tasks:  To show user-specific tasks, I’ll log out, register a new user ("student2"), and log in. The task list is empty because this user has no tasks, proving tasks are tied to each user.
+
+That covers all the required features: registration, login, CRUD operations, categorization, deadlines, and user-specific tasks.Code Explanation
+Let me explain how the app works by highlighting key parts of the code in simple terms.  Project Structure:  The project has app.js for the server logic, a db folder with database.js for SQLite, a views folder with EJS templates (login.ejs, register.ejs, tasks.ejs, header.ejs), and a public folder with styles.css for styling.
+
+Database Setup (db/database.js):  The app uses SQLite to store data in two tables: users and tasks.  
+The users table stores user IDs, usernames, and hashed passwords. The tasks table stores task details with a userId to link tasks to users.  
+Here’s the code that creates the tables:  javascript
+
+db.run(`
+  CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    userId INTEGER,
+    title TEXT,
+    category TEXT,
+    deadline TEXT,
+    completed BOOLEAN,
+    FOREIGN KEY (userId) REFERENCES users(id)
+  )
+`);
+
+This ensures tasks are tied to users via the userId foreign key.
+
+User Authentication (app.js):  For registration, the app hashes passwords using bcrypt for security and stores them in the users table.  
+For login, it checks the password and sets req.session.userId to keep the user logged in.  
+The isAuthenticated middleware ensures only logged-in users access the tasks page:  javascript
+
+function isAuthenticated(req, res, next) {
+  if (req.session.userId) {
+    next();
+  } else {
+    res.redirect('/login');
+  }
+}
+
+CRUD Operations (app.js):  Create: The /tasks POST route inserts a new task into the database with the user’s ID:  javascript
+
+app.post('/tasks', isAuthenticated, (req, res) => {
+  const { title, category, deadline } = req.body;
+  db.run(
+    'INSERT INTO tasks (userId, title, category, deadline, completed) VALUES (?, ?, ?, ?, ?)',
+    [req.session.userId, title, category, deadline, false],
+    (err) => {
+      if (err) {
+        return res.render('tasks', { tasks: [], error: 'Error adding task' });
+      }
+      res.redirect('/tasks');
+    }
+  );
+});
+
+Read: The /tasks GET route fetches tasks for the logged-in user:  javascript
+
+app.get('/tasks', isAuthenticated, (req, res) => {
+  db.all('SELECT * FROM tasks WHERE userId = ?', [req.session.userId], (err, tasks) => {
+    if (err) {
+      return res.render('tasks', { tasks: [], error: 'Database error' });
+    }
+    res.render('tasks', { tasks, error: null });
+  });
+});
+
+Update: The /tasks/update/:id route updates task details, ensuring only the user’s tasks are modified:  javascript
+
+app.post('/tasks/update/:id', isAuthenticated, (req, res) => {
+  const { id } = req.params;
+  const { title, category, deadline, completed } = req.body;
+  const isCompleted = completed === 'on' ? 1 : 0;
+  db.run(
+    'UPDATE tasks SET title = ?, category = ?, deadline = ?, completed = ? WHERE id = ? AND userId = ?',
+    [title, category, deadline, isCompleted, id, req.session.userId],
+    (err) => {
+      if (err) {
+        return res.render('tasks', { tasks: [], error: 'Error updating task' });
+      }
+      res.redirect('/tasks');
+    }
+  );
+});
+
+Delete: The /tasks/delete/:id route removes a task:  javascript
+
+app.post('/tasks/delete/:id', isAuthenticated, (req, res) => {
+  const { id } = req.params;
+  db.run('DELETE FROM tasks WHERE id = ? AND userId = ?', [id, req.session.userId], (err) => {
+    if (err) {
+      return res.render('tasks', { tasks: [], error: 'Error deleting task' });
+    }
+    res.redirect('/tasks');
+  });
+});
+
+Frontend (tasks.ejs):  The tasks.ejs template displays a form to add tasks and a list of tasks with forms to update or delete them.  
+The header (header.ejs) shows "Tasks" and "Logout" when logged in, or "Login" and "Register" when logged out, using session data:  html
+
+<% if (session.userId) { %>
+  <a href="/tasks">Tasks</a> | <a href="/logout">Logout</a>
+<% } else { %>
+  <a href="/login">Login</a> | <a href="/register">Register</a>
+<% } %>
+
+Challenges Faced
+While building this project, I faced a few challenges:  Update Button Issue: Initially, the update button didn’t save changes. I debugged it by adding console logs to check form data and found that the checkbox value needed proper handling (completed === 'on' ? 1 : 0).  
+Session Management: Getting the header to switch between "Login" and "Logout" was tricky. I fixed it by adding middleware to pass the session to all views (res.locals.session = req.session).  
+Database Setup: Ensuring the tasks table linked to users via userId required understanding foreign keys, which I learned while setting up SQLite.
+
+What I Learned  How to build a full-stack app with Node.js, Express, and EJS.  
+How to use SQLite for persistent data storage.  
+How to secure user authentication with bcrypt and sessions.  
+How to debug issues using console logs and browser developer tools.
+
+Conclusion
+This Task Management Application meets all the project requirements and provides a simple, secure way for users to manage their tasks. I’m happy to answer any questions or explain specific parts of the code in more detail!Step 3: Anticipate Lecturer’s QuestionsBe ready to answer common questions. Here are some examples with beginner-friendly responses:Why did you use SQLite instead of another database?  "SQLite is lightweight and doesn’t require a separate server, making it easy to set up for a small project like this. It’s also good for learning database concepts without complex configuration."
+
+How does user authentication work?  "When a user registers, their password is hashed with bcrypt and stored in the users table. During login, the app compares the entered password with the stored hash. If it matches, req.session.userId is set, and the isAuthenticated middleware checks this session to protect routes."
+
+How do you ensure tasks are user-specific?  "Each task has a userId field linked to the users table. All database queries (create, read, update, delete) include WHERE userId = ? with req.session.userId, so users only access their own tasks."
+
+What happens if a user tries to update or delete another user’s task?  "The SQL queries for update and delete include WHERE id = ? AND userId = ?, so a user can’t modify tasks that don’t belong to them. If they try, the query won’t find a matching task, and no changes are made."
+
+Why did you use EJS instead of another template engine?  "EJS is simple and lets me embed JavaScript directly in HTML, which made it easy to display dynamic data like the task list and session-based header links."
+
+How did you debug the update button issue?  "I added console logs to check the form data (req.body) and the processed data. I also checked the database with DB Browser for SQLite to see if updates were saved. This helped me find and fix issues like null values and checkbox handling."
+
+What improvements could you make?  "I could add input validation to prevent empty or invalid inputs, improve the UI with a CSS framework like Bootstrap, add task sorting by deadline or category, and include password recovery features."
+
+Step 4: Tips for a Successful DefensePractice Your Presentation:  Rehearse the demo and explanation 2-3 times to build confidence. Time it to fit within 10-15 minutes (or your lecturer’s limit).  
+Practice explaining code snippets in simple terms, focusing on what they do (e.g., "This route saves a new task to the database").
+
+Prepare Visuals:  Show the live app during the demo.  
+Have app.js, tasks.ejs, and database.js open in your editor to refer to specific lines if asked.  
+Optionally, create a few slides (e.g., in PowerPoint) summarizing the project purpose, features, and a screenshot of the app.
+
+Be Honest About Challenges:  Mention issues you faced (e.g., the update button not working) and how you resolved them. This shows problem-solving skills.  
+Example: "The update button didn’t work at first because the checkbox value wasn’t handled correctly. I fixed it by converting 'on' to 1 for the database."
+
+Stay Calm and Answer Confidently:  If you don’t know an answer, say, "I’m not sure, but I think it’s related to [X]. I can look into it further."  
+Use the code and demo to support your answers (e.g., point to the isAuthenticated middleware when explaining security).
+
+Backup Plan:  If the live demo fails (e.g., due to setup issues), have screenshots or a short video of the app working.  
+Save tasks.db and test it beforehand to ensure tasks are visible.
+
+Step 5: Final ChecklistBefore the defense:  Test the App: Run node app.js and test all features (register, login, CRUD, user-specific tasks).  
+Check Files: Ensure app.js, tasks.ejs, header.ejs, and database.js match the provided versions.  
+Backup Database: Copy tasks.db to avoid losing data during testing.  
+Prepare Notes: Write down key points (introduction, demo steps, code explanations) to avoid forgetting anything.  
+Practice Questions: Review the anticipated questions and practice short answers.
+
+Sample Closing Statement"Thank you for listening to my presentation. This project was a great learning experience in building a full-stack app with Node.js, Express, and SQLite. I’m proud that it meets all the requirements, and I’m happy to dive deeper into any part of the code or answer any questions you have!"
+
